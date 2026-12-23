@@ -1,0 +1,26 @@
+# Maintainer: Rosh4an <61331096+Rosh4an@users.noreply.github.com>
+pkgname=natiflink
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Native Steam Remote Play (Steam Link) client for Wayland, with VAAPI decoding and low latency"
+arch=(x86_64)
+url="https://github.com/Rosh4an/natiflink"
+license=(GPL-3.0-or-later LGPL-3.0-or-later)
+depends=(ffmpeg glibc hicolor-icon-theme libdrm libglvnd libva openssl opus python quickshell sdl3 wayland)
+makedepends=(cmake ninja wayland-protocols)
+optdepends=('ttf-material-symbols-variable: icons of the launcher'
+            'openssh: resume the game already running on the host'
+            'libva-mesa-driver: hardware decoding on AMD'
+            'intel-media-driver: hardware decoding on Intel')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cmake -S "$pkgname-$pkgver" -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "$pkgname-$pkgver/third_party/protobuf-c/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/protobuf-c"
+}
