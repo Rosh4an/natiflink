@@ -8,6 +8,12 @@ Client Steam Remote Play natif pour Linux (C, SDL3, FFmpeg/VAAPI, OpenGL ES).
 Il remplace l'application Steam Link et parle directement au Steam de l'hôte.
 L'image décodée par VAAPI passe en DMABUF à OpenGL ES, sans copie et sans Vulkan.
 
+## Installer
+
+Arch Linux, CachyOS et dérivés : télécharger le paquet de la
+[dernière version](https://github.com/Rosh4an/natiflink/releases/latest), puis
+`sudo pacman -U ./natiflink-*.pkg.tar.zst`. Ailleurs, compiler.
+
 ## Compiler
 
 ```sh

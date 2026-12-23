@@ -1,5 +1,7 @@
 # natiflink
 
+[![Build](https://github.com/Rosh4an/natiflink/actions/workflows/build.yml/badge.svg)](https://github.com/Rosh4an/natiflink/actions/workflows/build.yml)
+
 [Français](README.fr.md)
 
 A native Steam Remote Play client for Linux and Wayland: an open source alternative to the Steam Link app,
@@ -13,6 +15,17 @@ The interface is in English, or in French when the system is.
 - 1080p or 1440p at 60 fps with hardware decoding, tuned for low latency
 - Resumes the game already running on the host instead of opening Big Picture
 - Works on the local network or through a VPN such as Tailscale
+
+## Install
+
+**Arch Linux, CachyOS and derivatives:** download the package from the
+[latest release](https://github.com/Rosh4an/natiflink/releases/latest), then
+
+```sh
+sudo pacman -U ./natiflink-*.pkg.tar.zst
+```
+
+Other distributions: build it as below. Every change is also built on Fedora.
 
 ## Build
 

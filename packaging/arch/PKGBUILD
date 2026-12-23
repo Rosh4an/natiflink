@@ -6,10 +6,10 @@ pkgdesc="Native Steam Remote Play (Steam Link) client for Wayland, with VAAPI de
 arch=(x86_64)
 url="https://github.com/Rosh4an/natiflink"
 license=(GPL-3.0-or-later LGPL-3.0-or-later)
-depends=(ffmpeg glibc hicolor-icon-theme libdrm libglvnd libva openssl opus python quickshell sdl3 wayland)
+depends=(ffmpeg glibc hicolor-icon-theme libdrm libglvnd libva openssl opus python quickshell sdl3
+         ttf-material-symbols-variable wayland)
 makedepends=(cmake ninja wayland-protocols)
-optdepends=('ttf-material-symbols-variable: icons of the launcher'
-            'openssh: resume the game already running on the host'
+optdepends=('openssh: resume the game already running on the host'
             'libva-mesa-driver: hardware decoding on AMD'
             'intel-media-driver: hardware decoding on Intel')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")

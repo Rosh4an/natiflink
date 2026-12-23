@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, packaging]
+    branches: [main]
     tags: ['v*']
   pull_request:
 
@@ -16,8 +16,8 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel git namcap desktop-file-utils cmake ninja wayland-protocols \
-            ffmpeg libdrm libglvnd libva openssl opus python quickshell sdl3 wayland hicolor-icon-theme
-      - uses: actions/checkout@v4
+            ffmpeg libdrm libglvnd libva openssl opus python quickshell sdl3 ttf-material-symbols-variable wayland hicolor-icon-theme
+      - uses: actions/checkout@v7
       - name: Build the package
         run: |
           git config --global --add safe.directory "$PWD"
@@ -36,7 +36,7 @@ jobs:
           desktop-file-validate /usr/share/applications/natiflink-ui.desktop
           pacman -Ql natiflink
           namcap dist/*.pkg.tar.zst
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arch-package
           path: dist/
@@ -49,7 +49,7 @@ jobs:
         run: |
           dnf install -y git gcc gcc-c++ cmake ninja-build SDL3-devel ffmpeg-free-devel libva-devel libdrm-devel \
             mesa-libEGL-devel mesa-libGLES-devel opus-devel openssl-devel wayland-devel wayland-protocols-devel
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DNATIFLINK_FAKE_HOST=ON
@@ -63,8 +63,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: arch-package
           path: dist
