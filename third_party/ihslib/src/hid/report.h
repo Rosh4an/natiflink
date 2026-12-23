@@ -1,0 +1,119 @@
+/*
+ *  _____  _   _  _____  _  _  _     
+ * |_   _|| | | |/  ___|| |(_)| |     Steam    
+ *   | |  | |_| |\ `--. | | _ | |__     In-Home
+ *   | |  |  _  | `--. \| || || '_ \      Streaming
+ *  _| |_ | | | |/\__/ /| || || |_) |       Library
+ *  \___/ \_| |_/\____/ |_||_||_.__/
+ *
+ * Copyright (c) 2022 Mariotaku <https://github.com/mariotaku>.
+ * 
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ * 
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ * 
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#pragma once
+
+#include <stdint.h>
+#include <stddef.h>
+
+#include "ihs_buffer.h"
+#include "ihs_arraylist.h"
+
+#include "protobuf/hiddevices.pb-c.h"
+
+typedef struct IHS_HIDDevice IHS_HIDDevice;
+
+typedef CHIDMessageFromRemote__DeviceInputReports__DeviceInputReport IHS_HIDDeviceReportMessage;
+
+/**
+ * DeviceInputReport message has many pointers to manage inside, this structure is to hold them.
+ */
+typedef struct IHS_HIDReportHolder {
+    /**
+     * Reused device report
+     */
+    IHS_HIDDeviceReportMessage report;
+    /**
+     * Continuous buffer storing all the data referenced in CHIDDeviceInputReport.
+     */
+    IHS_Buffer dataBuffer;
+    /**
+     * List storing report items (CHIDDeviceInputReport).
+     */
+    IHS_ArrayList reportItems;
+    /**
+     * List of (CHIDDeviceInputReport*). Rebuilt by GetMessage — reportItems reallocates
+     * as it grows, so pointers taken at Add time go stale.
+     */
+    IHS_ArrayList reportPointers;
+    /**
+     * Per-item offset (size_t) into dataBuffer. dataBuffer also reallocates as it grows,
+     * so the report data pointers are bound to it only at GetMessage time.
+     */
+    IHS_ArrayList reportOffsets;
+    /**
+     * Data length for single report item. Will be used for delta calculation, etc.
+     */
+    size_t reportLength;
+    /**
+     * Last raw state processed by ResetMessage, used for identical-state dedup
+     * (mirrors CHIDDeviceReportGenerator::SendBuffer's memcmp drop). This is a
+     * generator baseline, including consumed input-disabled batches, not a
+     * transport send or host ACK. The historical field name is retained.
+     * Allocated lazily on the first AddDelta/AddFull call.
+     */
+    uint8_t *lastSent;
+    size_t lastSentLen;
+    /**
+     * Most recent raw state passed to AddDelta/AddFull since the last reset.
+     * Promoted to lastSent when the batch is consumed, even if not published.
+     */
+    uint8_t *pendingCurrent;
+    size_t pendingCurrentLen;
+    size_t bufferCapacity;
+} IHS_HIDReportHolder;
+
+void IHS_HIDReportHolderInit(IHS_HIDReportHolder *holder, uint32_t deviceId);
+
+void IHS_HIDReportHolderDeinit(IHS_HIDReportHolder *holder);
+
+void IHS_HIDReportHolderSetReportLength(IHS_HIDReportHolder *holder, size_t reportLen);
+
+void IHS_HIDReportHolderAddFull(IHS_HIDReportHolder *holder, const uint8_t *current, size_t len);
+
+void IHS_HIDReportHolderAddFullForced(IHS_HIDReportHolder *holder, const uint8_t *current, size_t len);
+
+/** Discard unsent report items without advancing the sent baseline, then queue
+ * exactly one self-contained full report for the supplied current state. */
+void IHS_HIDReportHolderReplaceWithFullForced(IHS_HIDReportHolder *holder,
+                                              const uint8_t *current, size_t len);
+
+void IHS_HIDReportHolderAddDelta(IHS_HIDReportHolder *holder, const uint8_t *previous, const uint8_t *current,
+                                 size_t len);
+
+/** Compatibility helper: encode the current state as a full-mask delta.
+ * Android also emits full_report (SendBuffer 0x7d0368..0x7d03b8); use
+ * AddFullForced for resynchronization and AddDelta for ordinary changes. */
+void IHS_HIDReportHolderAddForcedFullMaskDelta(IHS_HIDReportHolder *holder,
+                                               const uint8_t *current, size_t len);
+
+/**
+ *
+ * @return Pointer for input report, or NULL if there is no report item. Please lock the holder to prevent it being
+ * modified during usage
+ */
+IHS_HIDDeviceReportMessage *IHS_HIDReportHolderGetMessage(IHS_HIDReportHolder *holder);
+
+void IHS_HIDReportHolderResetMessage(IHS_HIDReportHolder *holder);
