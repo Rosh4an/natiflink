@@ -106,7 +106,7 @@ static bool OpenDecoder(void) {
         return false;
     }
     snprintf(description, sizeof(description), "%s %ux%u %s", name, current.width, current.height,
-             useHardware ? "VAAPI" : "logiciel");
+             useHardware ? "VAAPI" : T("software", "logiciel"));
     fprintf(stderr, "video: %s, colorspace %d\n", description, current.colorspace);
     return true;
 }

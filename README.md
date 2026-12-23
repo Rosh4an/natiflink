@@ -2,13 +2,17 @@
 
 [Français](README.fr.md)
 
-A native Steam Remote Play client for Linux, written in C with SDL3, FFmpeg/VAAPI and OpenGL ES.
-It talks directly to Steam on the host PC, in place of the Steam Link app. Decoded frames go from VAAPI
+A native Steam Remote Play client for Linux and Wayland: an open source alternative to the Steam Link app,
+written in C with SDL3, FFmpeg/VAAPI and OpenGL ES. It talks directly to Steam on the host PC. Decoded frames go from VAAPI
 to OpenGL ES as DMABUFs, with no copy.
 
-![natiflink launcher](docs/interface.png)
+![natiflink launcher](docs/launcher.png)
 
-The launcher and the messages are in French for now.
+The interface is in English, or in French when the system is.
+
+- 1080p or 1440p at 60 fps with hardware decoding, tuned for low latency
+- Resumes the game already running on the host instead of opening Big Picture
+- Works on the local network or through a VPN such as Tailscale
 
 ## Build
 
@@ -45,7 +49,8 @@ This needs key-based SSH access to the host.
 | Pairing, HEVC at 1080p and 1440p 60 fps, stereo sound, Big Picture | works with Steam on a Linux host |
 | H.264, 10-bit HEVC, AV1, 5.1/7.1, recovery after loss | tested against a simulated host |
 | HDR10 to SDR | conversion tested, never received from a real host |
-| Gamepads, rumble, touch | written, not confirmed |
+| Xbox gamepads | work |
+| Other gamepads, rumble, touch | written, not confirmed |
 | PyroWave, Valve relay (SDR), microphone | missing |
 
 Developed on one laptop (Intel N100, niri). Reports from other hardware are welcome.

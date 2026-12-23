@@ -9,6 +9,7 @@
 #include "ihslib/hid/sdl.h"
 #include "nl.h"
 
+bool french;
 Config cfg = {.channels = 2, .audio = true, .fec = true, .vsync = true};
 Uint32 EV_FRAME, EV_CURSOR_IMAGE, EV_CURSOR_SET, EV_CURSOR_SHOW, EV_CURSOR_HIDE;
 static SDL_Window *window;
@@ -24,7 +25,31 @@ void PostEvent(Uint32 type, void *data) {
 static void OnSignal(int sig) { (void)sig; interrupted = 1; }
 
 /* ---- options: the same "key value" pairs in the file and on the command line ---- */
-static const char usage[] =
+static const char usageEn[] =
+    "natiflink - native Steam Remote Play client\n\n"
+    "  natiflink [options]            choose a host and start streaming\n"
+    "  natiflink list                 list the hosts on the network\n"
+    "  natiflink pair                 pair with a host (shows the PIN)\n"
+    "  natiflink probe                available hardware decoding\n\n"
+    "Options (also in ~/.config/natiflink/config, without the dashes):\n"
+    "  --host ADDRESS|NAME   host to use\n"
+    "  --size WxH            requested resolution (default: the screen's)\n"
+    "  --fps N               frames per second (default: the screen's)\n"
+    "  --bitrate KBPS        maximum bitrate (default: automatic)\n"
+    "  --codec auto|h264|hevc|av1\n"
+    "  --hdr on|off          HDR10 converted for an SDR screen\n"
+    "  --software on|off     force software decoding\n"
+    "  --fec on|off          network loss correction (default: on)\n"
+    "  --vsync on|off        smooth display (on, default) or lowest latency (off)\n"
+    "  --desktop on|off      desktop (on) or Big Picture (off, default)\n"
+    "  --audio on|off        --channels 2|6|8\n"
+    "  --mouse auto|absolute|relative\n"
+    "  --touch on|off        native multitouch (default: mouse)\n"
+    "  --fullscreen on|off   --stats on|off   --verbose on|off\n"
+    "  --name NAME           device name shown by Steam\n\n"
+    "While streaming, Ctrl+Alt+Shift + : Q quit, F fullscreen, M relative mouse,\n"
+    "S statistics, V paste the clipboard text.\n";
+static const char usageFr[] =
     "natiflink - client Steam Remote Play natif\n\n"
     "  natiflink [options]            choisir un hote et lancer le flux\n"
     "  natiflink list                 lister les hotes du reseau\n"
@@ -101,7 +126,7 @@ static bool LoadConfig(void) {
     bool ok = true;
     for (int n = 1; fgets(line, sizeof(line), file); n++) {
         if (sscanf(line, "%31s %63s", key, value) != 2 || key[0] == '#') continue;
-        if (!SetOption(key, value)) { fprintf(stderr, "%s:%d: option invalide\n", path, n); ok = false; }
+        if (!SetOption(key, value)) { fprintf(stderr, T("%s:%d: invalid option\n", "%s:%d: option invalide\n"), path, n); ok = false; }
     }
     fclose(file);
     return ok;
@@ -136,7 +161,7 @@ static SDL_PRINTF_VARARG_FUNC(1) void Screen(const char *format, ...) {
 static bool Pause(const char *message) {
     fprintf(stderr, "%s\n", message);
     while (!quit && !interrupted) {
-        Screen("%s\n\nEntree : reessayer    Echap : quitter", message);
+        Screen(T("%s\n\nEnter: retry    Esc: quit", "%s\n\nEntree : reessayer    Echap : quitter"), message);
         SDL_Event e;
         if (!SDL_WaitEventTimeout(&e, 100)) continue;
         SDL_Keycode key = ScreenKey(&e);
@@ -167,11 +192,12 @@ static bool PickHost(IHS_HostInfo *out) {
         if (n && ((cfg.host[0]) || (n == 1 && settled))) { *out = hosts[0]; found = true; break; }
         selected = SDL_clamp(selected, 0, SDL_max(n - 1, 0));
         char text[1500];
-        int used = snprintf(text, sizeof(text), "NATIFLINK\n\n%s\n", n ? "Choisir un hote :" :
-            settled ? "Aucun hote. Steam est-il ouvert, avec\nla lecture a distance activee ?" : "Recherche des hotes...");
+        int used = snprintf(text, sizeof(text), "NATIFLINK\n\n%s\n", n ? T("Choose a host:", "Choisir un hote :") :
+            settled ? T("No host. Is Steam open, with\nRemote Play enabled?", "Aucun hote. Steam est-il ouvert, avec\nla lecture a distance activee ?")
+                    : T("Looking for hosts...", "Recherche des hotes..."));
         for (int i = 0; i < n; i++)
             used += snprintf(text + used, sizeof(text) - used, "\n%c %s", i == selected ? '>' : ' ', hosts[i].hostname);
-        Screen("%s\n\nEchap : quitter", text);
+        Screen(T("%s\n\nEsc: quit", "%s\n\nEchap : quitter"), text);
         SDL_Event e;
         if (!SDL_WaitEventTimeout(&e, 100)) continue;
         SDL_Keycode key = ScreenKey(&e);
@@ -189,9 +215,10 @@ static bool WaitJob(HostJob *job, const IHS_HostInfo *host, bool pairing) {
     while (!job->done && !quit && !interrupted) {
         if (job->pinShown) {
             if (!announced) { printf("PIN: %s\n", job->pin); fflush(stdout); announced = true; }
-            Screen("Sur %s, Steam demande un code.\nSaisir :\n\n        %s\n\nEchap : annuler", host->hostname, job->pin);
+            Screen(T("On %s, Steam is asking for a code.\nEnter:\n\n        %s\n\nEsc: cancel",
+                     "Sur %s, Steam demande un code.\nSaisir :\n\n        %s\n\nEchap : annuler"), host->hostname, job->pin);
         } else {
-            Screen("Connexion a %s...\n\nEchap : annuler", host->hostname);
+            Screen(T("Connecting to %s...\n\nEsc: cancel", "Connexion a %s...\n\nEchap : annuler"), host->hostname);
             if (SDL_GetTicks() - start > 45000) break;
         }
         SDL_Event e;
@@ -205,8 +232,8 @@ static bool Pair(const IHS_HostInfo *host) {
     HostJob job;
     bool ok = PairStart(&job, host) && WaitJob(&job, host, true);
     if (!ok) JobEnd(&job, true);
-    if (!ok) fprintf(stderr, "association : %s\n", PairError(job.result));
-    else { HostRemember(host); printf("associe a %s\n", host->hostname); }
+    if (!ok) fprintf(stderr, T("pairing: %s\n", "association : %s\n"), PairError(job.result));
+    else { HostRemember(host); printf(T("paired with %s\n", "associe a %s\n"), host->hostname); }
     return ok;
 }
 
@@ -252,9 +279,12 @@ static void ShowStats(IHS_Session *session, float seconds) {
     if (!cfg.stats && !cfg.verbose) return;
     IHS_SessionGetMediaNetworkStats(session, &net);
     char text[512];
-    snprintf(text, sizeof(text), "%s\n%.0f i/s  %.1f Mbit/s (cible %.1f)\ndecodage %.1f ms  sautees %d\n"
+    snprintf(text, sizeof(text), T("%s\n%.0f fps  %.1f Mbit/s (target %.1f)\ndecode %.1f ms  dropped %d\n"
+             "loss %.1f %%  network %.1f ms (+-%.1f)\n"
+             "screen %.1f ms after decode  repeated %d  discarded %d\naudio queued %d ms",
+             "%s\n%.0f i/s  %.1f Mbit/s (cible %.1f)\ndecodage %.1f ms  sautees %d\n"
              "pertes %.1f %%  reseau %.1f ms (+-%.1f)\n"
-             "ecran %.1f ms apres decodage  images repetees %d  jetees %d\nson en attente %d ms",
+             "ecran %.1f ms apres decodage  images repetees %d  jetees %d\nson en attente %d ms"),
              VideoDescribe(), (float)v.frames / seconds, (float)v.bytes * 8e-6f / seconds, (float)hostKbps / 1000,
              v.frames ? (float)v.decodeUs / 1000 / (float)v.frames : 0, v.dropped, net.windowLossPercent,
              net.windowMeanNetworkMs, net.windowDeviationMs, p.shown ? p.totalMs / p.shown : 0, p.repeats, p.discarded,
@@ -376,7 +406,8 @@ static StreamEnd RunSession(const IHS_SessionInfo *info) {
             if (shown == SHOWN_FRAME) redraw = false;
             frameAt = now;
         } else if (!started) {
-            Screen(connected ? "Connecte, en attente de l'image..." : "Ouverture de la session...");
+            Screen(connected ? T("Connected, waiting for the picture...", "Connecte, en attente de l'image...")
+                             : T("Opening the session...", "Ouverture de la session..."));
             if (now - begin > 30000) { fprintf(stderr, "no video after 30 s\n"); break; }
         } else if (redraw && now - frameAt > 100 && !PresentBusy()) {
             /* Only when the video pauses: the next frame carries the change anyway, and an
@@ -419,7 +450,7 @@ static bool Stream(const IHS_HostInfo *host) {
             JobEnd(&job, false);
             if (quit || interrupted) return false;
             char message[160];
-            snprintf(message, sizeof(message), "Flux refuse : %s", StreamError(job.result));
+            snprintf(message, sizeof(message), T("Stream refused: %s", "Flux refuse : %s"), StreamError(job.result));
             if (!Pause(message)) return false;
             continue;
         }
@@ -430,7 +461,7 @@ static bool Stream(const IHS_HostInfo *host) {
         if (SDL_GetTicks() - begin > 60000) losses = 0;
         fprintf(stderr, "session lost, reconnecting\n");
         if (++losses > 3) {
-            if (!Pause("Connexion perdue plusieurs fois.")) return false;
+            if (!Pause(T("Connection lost several times.", "Connexion perdue plusieurs fois."))) return false;
             losses = 0;
         }
     }
@@ -502,10 +533,10 @@ static int ListHosts(void) {
         if (!HostMatches(&hosts[i])) continue;
         char *ip = IHS_IPAddressToString(&hosts[i].address.ip);
         printf("%s  %s:%u  %s\n", hosts[i].hostname, ip ? ip : "?", hosts[i].address.port,
-               HostKnown(&hosts[i]) ? "associe" : "non associe");
+               HostKnown(&hosts[i]) ? T("paired", "associe") : T("not paired", "non associe"));
         free(ip);
     }
-    if (!n) fprintf(stderr, "aucun hote\n");
+    if (!n) fprintf(stderr, T("no host\n", "aucun hote\n"));
     return n ? 0 : 1;
 }
 
@@ -531,14 +562,16 @@ static bool OpenWindow(void) {
 }
 
 int main(int argc, char **argv) {
+    const char *const locale[] = {getenv("LC_ALL"), getenv("LC_MESSAGES"), getenv("LANG")};
+    for (int i = 0; i < 3; i++) if (locale[i] && locale[i][0]) { french = !strncmp(locale[i], "fr", 2); break; }
     const char *command = "stream", *files[2] = {NULL, NULL};
     int nfiles = 0;
     bool ok = LoadConfig();
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { fputs(usage, stdout); return 0; }
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { fputs(T(usageEn, usageFr), stdout); return 0; }
         if (!strncmp(argv[i], "--", 2)) {
             if (i + 1 >= argc || !SetOption(argv[i] + 2, argv[i + 1])) {
-                fprintf(stderr, "option invalide : %s (voir --help)\n", argv[i]);
+                fprintf(stderr, T("invalid option: %s (see --help)\n", "option invalide : %s (voir --help)\n"), argv[i]);
                 return 2;
             }
             i++;
@@ -548,7 +581,7 @@ int main(int argc, char **argv) {
     if (!ok) return 2;
     bool stream = !strcmp(command, "stream"), pair = !strcmp(command, "pair"), test = !strcmp(command, "test");
     bool list = !strcmp(command, "list"), probe = !strcmp(command, "probe");
-    if (!stream && !pair && !test && !list && !probe) { fputs(usage, stderr); return 2; }
+    if (!stream && !pair && !test && !list && !probe) { fputs(T(usageEn, usageFr), stderr); return 2; }
 
     struct sigaction action = {.sa_handler = OnSignal};
     sigaction(SIGINT, &action, NULL);
@@ -579,8 +612,8 @@ int main(int argc, char **argv) {
     EV_CURSOR_SHOW = base + 3; EV_CURSOR_HIDE = base + 4;
     if (!VideoInit(&caps)) return 1;
     if (probe) {
-        printf("VAAPI : H.264 %s, HEVC %s, HEVC 10 bits %s, AV1 %s\n", caps.h264 ? "oui" : "non",
-               caps.hevc ? "oui" : "non", caps.hevc10 ? "oui" : "non", caps.av1 ? "oui" : "non");
+        printf(T("VAAPI: H.264 %s, HEVC %s, 10-bit HEVC %s, AV1 %s\n", "VAAPI : H.264 %s, HEVC %s, HEVC 10 bits %s, AV1 %s\n"), caps.h264 ? T("yes", "oui") : T("no", "non"),
+               caps.hevc ? T("yes", "oui") : T("no", "non"), caps.hevc10 ? T("yes", "oui") : T("no", "non"), caps.av1 ? T("yes", "oui") : T("no", "non"));
         code = 0;
     } else if (HostInit() && OpenWindow()) {
         if (test) code = files[0] ? TestFile(files[0], files[1] && strcmp(files[1], "paced") ? files[1] : NULL,
@@ -589,7 +622,7 @@ int main(int argc, char **argv) {
             IHS_HostInfo host;
             while (!quit && !interrupted && PickHost(&host)) {
                 if ((pair || !HostKnown(&host)) && !Pair(&host)) {
-                    if (quit || interrupted || !Pause("Association echouee.")) break;
+                    if (quit || interrupted || !Pause(T("Pairing failed.", "Association echouee."))) break;
                     continue;
                 }
                 code = pair || Stream(&host) ? 0 : 1;

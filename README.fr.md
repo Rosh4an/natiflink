@@ -65,7 +65,8 @@ Pendant le flux, `Ctrl+Alt+Maj` + `Q` quitter, `F` plein écran, `M` souris rela
 | H.264, HEVC, HEVC 10 bits, AV1 (VAAPI et logiciel) | testé, hôte simulé |
 | Son Opus stéréo, 5.1, 7.1, avec masquage des pertes | testé, hôte simulé ; ordre des canaux 5.1/7.1 à confirmer |
 | Association, chiffrement, statistiques, reprise après perte | testé, hôte simulé |
-| Clavier, souris, tactile, manettes, vibrations | écrit, non testé |
+| Clavier, souris, manettes Xbox | validé sur un vrai Steam |
+| Autres manettes, vibrations, tactile | écrit, non confirmé |
 | HDR10 converti en SDR | conversion testée, négociation non testée |
 | FEC réseau | demandée à l'hôte, réparation testée par la suite IHSlib |
 | Découpage AV1 et couleurs du curseur du vrai Steam | supposés |

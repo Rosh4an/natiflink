@@ -18,6 +18,8 @@ typedef struct Config {
     bool software, hdr, fec, vsync, audio, desktop, fullscreen, stats, touch, verbose;
 } Config;
 extern Config cfg;
+extern bool french;
+#define T(en, fr) (french ? (fr) : (en)) /* interface language, from the locale */
 
 /* SDL user events; the main thread owns the window, cursor and GL. */
 extern Uint32 EV_FRAME, EV_CURSOR_IMAGE, EV_CURSOR_SET, EV_CURSOR_SHOW, EV_CURSOR_HIDE;

@@ -268,15 +268,21 @@ void JobEnd(HostJob *job, bool pairing) {
 }
 
 const char *PairError(int result) {
-    static const char *const text[] = {"ok", "refuse par l'hote", "Steam n'est pas connecte sur l'hote",
+    static const char *const en[] = {"ok", "refused by the host", "Steam is not signed in on the host",
+        "host offline", "host busy", "in progress", "timed out", "failed (wrong PIN?)", "canceled"};
+    static const char *const fr[] = {"ok", "refuse par l'hote", "Steam n'est pas connecte sur l'hote",
         "hote hors ligne", "hote occupe", "en cours", "delai depasse", "echec (PIN errone ?)", "annule"};
-    return result >= 0 && result < (int)SDL_arraysize(text) ? text[result] : "erreur inconnue";
+    return result >= 0 && result < (int)SDL_arraysize(en) ? T(en, fr)[result] : T("unknown error", "erreur inconnue");
 }
 const char *StreamError(int result) {
-    static const char *const text[] = {"ok", "appareil non autorise", "ecran de l'hote verrouille", "echec",
+    static const char *const en[] = {"ok", "device not authorized", "host screen locked", "failed",
+        "host busy", "in progress", "canceled", "drivers missing on the host", "Remote Play disabled",
+        "broadcast in progress", "VR active", "PIN required", "transport unavailable", "invisible",
+        "the game did not start"};
+    static const char *const fr[] = {"ok", "appareil non autorise", "ecran de l'hote verrouille", "echec",
         "hote occupe", "en cours", "annule", "pilotes manquants sur l'hote", "lecture a distance desactivee",
         "diffusion en cours", "VR active", "PIN requis", "transport indisponible", "invisible",
         "le jeu n'a pas demarre"};
-    if (result == IHS_StreamingTimeout) return "pas de reponse";
-    return result >= 0 && result < (int)SDL_arraysize(text) ? text[result] : "erreur inconnue";
+    if (result == IHS_StreamingTimeout) return T("no answer", "pas de reponse");
+    return result >= 0 && result < (int)SDL_arraysize(en) ? T(en, fr)[result] : T("unknown error", "erreur inconnue");
 }

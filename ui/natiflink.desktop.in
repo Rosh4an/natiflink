@@ -1,11 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=natiflink
-GenericName=Streaming de jeux
-Comment=Jouer aux jeux Steam d'un autre PC
+GenericName=Game streaming
+GenericName[fr]=Streaming de jeux
+Comment=Play the Steam games of another PC
+Comment[fr]=Jouer aux jeux Steam d'un autre PC
 Exec=qs -n -p "@CMAKE_INSTALL_PREFIX@/share/natiflink-ui"
 Icon=natiflink
 Terminal=false
 Categories=Game;
-Keywords=steam;jeu;remote play;stream;link;
+Keywords=steam;game;remote play;stream;link;
 StartupWMClass=natiflink-ui

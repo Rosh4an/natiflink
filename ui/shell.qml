@@ -10,6 +10,10 @@ import Quickshell.Io
 ShellRoot {
     id: app
 
+    // Francais si la langue du systeme l'est, anglais sinon.
+    readonly property bool fr: (Quickshell.env("LC_ALL") || Quickshell.env("LC_MESSAGES") || Quickshell.env("LANG") || "").startsWith("fr")
+    function t(anglais, francais) { return fr ? francais : anglais }
+
     readonly property string dossier: Quickshell.shellDir
     readonly property string client: Quickshell.env("NATIFLINK_BIN") || dossier + "/../../bin/natiflink"
     readonly property string sonde: Quickshell.env("NATIFLINK_ETAT") || dossier + "/etat.py"
@@ -109,14 +113,14 @@ ShellRoot {
         property string derniere: ""
         stderr: SplitParser { onRead: ligne => { if (ligne.trim() && !ligne.startsWith("[")) flux.derniere = ligne.trim() } }
         onExited: code => {
-            app.message = code === 0 ? "" : app.accents(flux.derniere) || "natiflink s'est arrêté (code " + code + ")."
+            app.message = code === 0 ? "" : app.accents(flux.derniere) || app.t("natiflink stopped (code " + code + ").", "natiflink s'est arrêté (code " + code + ").")
             app.relancerSonde()
         }
     }
     Process {
         id: allume
         command: ["sh", "-c", reglages.reveil]
-        onExited: code => { if (code !== 0) app.message = app.nom + " ne s'est pas allumé. Il faut peut-être l'allumer sur place." }
+        onExited: code => { if (code !== 0) app.message = app.t(app.nom + " did not turn on. You may have to do it in person.", app.nom + " ne s'est pas allumé. Il faut peut-être l'allumer sur place.") }
     }
     // Premier lancement : prend la premiere machine du reseau local ou Steam repond.
     Process {
@@ -177,7 +181,7 @@ ShellRoot {
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 text: "close"
                 Accessible.role: Accessible.Button
-                Accessible.name: "Fermer"
+                Accessible.name: app.t("Close", "Fermer")
                 Rectangle { anchors.fill: parent; radius: 20; color: app.c.onSurfaceVariant; opacity: fermer.pressed ? 0.1 : fermer.containsMouse ? 0.08 : 0 }
                 MouseArea { id: fermer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Qt.quit() }
             }
@@ -253,7 +257,7 @@ ShellRoot {
                     Corps {
                         y: 72; width: 72
                         horizontalAlignment: Text.AlignHCenter
-                        text: "Portable"
+                        text: app.t("This PC", "Portable")
                         color: carte.encre
                     }
                     // Nom de l'hote, modifiable sur place.
@@ -273,7 +277,7 @@ ShellRoot {
                             font { family: "Google Sans Flex"; pixelSize: 14 }
                             color: activeFocus ? app.c.onSurface : carte.encre
                             selectionColor: app.c.primary; selectedTextColor: app.c.onPrimary
-                            Accessible.name: "Adresse de la machine à rejoindre"
+                            Accessible.name: app.t("Address of the computer to join", "Adresse de la machine à rejoindre")
                             onActiveFocusChanged: if (activeFocus) selectAll()
                             onAccepted: { const h = text; jouer.forceActiveFocus(); app.changerHote(h) }
                             Keys.onEscapePressed: jouer.forceActiveFocus()
@@ -292,14 +296,14 @@ ShellRoot {
                         minimumPixelSize: 18
                         elide: Text.ElideRight
                         color: carte.encre
-                        text: allume.running ? "Allumage de " + app.nom + "…"
-                            : app.message ? "Connexion interrompue"
-                            : app.vide ? (app.cherche ? "Recherche sur le réseau…" : "Aucune machine trouvée")
-                            : app.cherche ? "Recherche de " + app.nom + "…"
-                            : !app.etat.ligne ? app.nom + " ne répond pas"
-                            : !app.etat.steam ? "Steam est fermé sur " + app.nom
-                            : app.etat.jeu ? app.etat.jeu + " est déjà lancé"
-                            : app.nom + " est prêt"
+                        text: allume.running ? app.t("Turning on " + app.nom + "…", "Allumage de " + app.nom + "…")
+                            : app.message ? app.t("Connection lost", "Connexion interrompue")
+                            : app.vide ? (app.cherche ? app.t("Searching the network…", "Recherche sur le réseau…") : app.t("No computer found", "Aucune machine trouvée"))
+                            : app.cherche ? app.t("Looking for " + app.nom + "…", "Recherche de " + app.nom + "…")
+                            : !app.etat.ligne ? app.t(app.nom + " is not responding", app.nom + " ne répond pas")
+                            : !app.etat.steam ? app.t("Steam is closed on " + app.nom, "Steam est fermé sur " + app.nom)
+                            : app.etat.jeu ? app.t(app.etat.jeu + " is running", app.etat.jeu + " est déjà lancé")
+                            : app.t(app.nom + " is ready", app.nom + " est prêt")
                     }
                     Corps {
                         width: parent.width
@@ -308,14 +312,14 @@ ShellRoot {
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         color: carte.encre
-                        text: allume.running ? "Ça peut prendre jusqu'à 3 minutes."
+                        text: allume.running ? app.t("This can take up to 3 minutes.", "Ça peut prendre jusqu'à 3 minutes.")
                             : app.message ? app.message
-                            : app.vide ? (app.cherche ? "" : "Ouvre Steam sur ton PC, ou saisis son nom ou son adresse.")
+                            : app.vide ? (app.cherche ? "" : app.t("Open Steam on your PC, or enter its name or address.", "Ouvre Steam sur ton PC, ou saisis son nom ou son adresse."))
                             : app.cherche ? ""
-                            : !app.etat.ligne ? "Vérifie qu'il est allumé et connecté au réseau ou au VPN."
-                            : !app.etat.steam ? "Ouvre Steam dessus, cette fenêtre le verra toute seule."
-                            : app.etat.jeu ? "Tu reviens dans ta partie sans passer par Big Picture."
-                            : "Aucun jeu n'est lancé."
+                            : !app.etat.ligne ? app.t("Check that it is on and connected to the network or VPN.", "Vérifie qu'il est allumé et connecté au réseau ou au VPN.")
+                            : !app.etat.steam ? app.t("Open Steam on it. This window will notice.", "Ouvre Steam dessus, cette fenêtre le verra toute seule.")
+                            : app.etat.jeu ? app.t("Go straight back to your game, without Big Picture.", "Tu reviens dans ta partie sans passer par Big Picture.")
+                            : app.t("No game is running.", "Aucun jeu n'est lancé.")
                     }
                 }
             }
@@ -334,7 +338,7 @@ ShellRoot {
                     height: 64
                     enabled: app.vide ? !app.cherche : eveil ? !allume.running : app.pret
                     icone: app.vide ? "add" : eveil ? "power_settings_new" : "play_arrow"
-                    texte: app.vide ? "Choisir une machine" : eveil ? "Allumer " + app.nom : app.etat.jeu ? "Reprendre " + app.etat.jeu : "Ouvrir Big Picture"
+                    texte: app.vide ? app.t("Choose a computer", "Choisir une machine") : eveil ? app.t("Turn on " + app.nom, "Allumer " + app.nom) : app.etat.jeu ? app.t("Resume " + app.etat.jeu, "Reprendre " + app.etat.jeu) : app.t("Open Big Picture", "Ouvrir Big Picture")
                     onChoisi: {
                         if (!enabled) return
                         if (app.vide) saisie.forceActiveFocus()
@@ -350,7 +354,7 @@ ShellRoot {
                     genre: "tonal"
                     height: 64
                     enabled: app.pret
-                    texte: app.etat.jeu ? "Big Picture" : "Bureau"
+                    texte: app.etat.jeu ? "Big Picture" : app.t("Desktop", "Bureau")
                     onChoisi: app.lancer(!app.etat.jeu)
                 }
             }
@@ -358,13 +362,13 @@ ShellRoot {
             Corps {
                 id: etiquette
                 anchors { left: carte.left; leftMargin: 8; top: actions.bottom; topMargin: 20 }
-                text: "Qualité d'image"
+                text: app.t("Picture quality", "Qualité d'image")
                 font.weight: 500
                 color: app.c.onSurface
             }
             Corps {
                 anchors { right: carte.right; rightMargin: 8; baseline: etiquette.baseline }
-                text: reglages.image === "detail" ? "1440p, demande une bonne connexion" : "1080p, le délai le plus court"
+                text: reglages.image === "detail" ? app.t("1440p, needs a good connection", "1440p, demande une bonne connexion") : app.t("1080p, shortest delay", "1080p, le délai le plus court")
             }
             Row {
                 id: qualite
@@ -378,7 +382,7 @@ ShellRoot {
                     width: (parent.width - 2) / 2
                     actif: reglages.image !== "detail"
                     icone: actif ? "check" : "bolt"
-                    texte: "Réactive"
+                    texte: app.t("Responsive", "Réactive")
                     onChoisi: reglages.image = "reactif"
                 }
                 Bouton {
@@ -389,7 +393,7 @@ ShellRoot {
                     width: (parent.width - 2) / 2
                     actif: reglages.image === "detail"
                     icone: actif ? "check" : "hd"
-                    texte: "Détaillée"
+                    texte: app.t("Detailed", "Détaillée")
                     onChoisi: reglages.image = "detail"
                 }
             }
@@ -401,7 +405,7 @@ ShellRoot {
                 height: 56
                 activeFocusOnTab: true
                 Accessible.role: Accessible.CheckBox
-                Accessible.name: "Afficher les mesures pendant le jeu"
+                Accessible.name: app.t("Show statistics while playing", "Afficher les mesures pendant le jeu")
                 Accessible.checked: reglages.mesures
                 Keys.onSpacePressed: reglages.mesures = !reglages.mesures
                 Keys.onReturnPressed: reglages.mesures = !reglages.mesures
@@ -415,7 +419,7 @@ ShellRoot {
                 Corps {
                     x: 48
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Afficher les mesures pendant le jeu"
+                    text: app.t("Show statistics while playing", "Afficher les mesures pendant le jeu")
                     font.pixelSize: 16
                     color: app.c.onSurface
                 }
